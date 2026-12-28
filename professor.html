@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل الحضور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f2f3ee; --card: #ffffff; --ink: #17211d; --muted: #5d6b64; --line: #d5d9d2;
+    --brand: #0e4d5a; --brand-ink: #ffffff;
+    --ok: #1b7a4b; --ok-bg: #ddf3e6;
+    --late: #8f5600; --late-bg: #ffefc7;
+    --bad: #b3261e; --bad-bg: #fbe3e0;
+    --info-bg: #e3eef1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif; font-size: 16px; line-height: 1.55;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 16px 14px 48px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+  label { display: block; font-weight: 500; margin: 12px 0 4px; font-size: 14px; }
+  select, input[type=text], input[type=date], input[type=time], input[type=number] {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px;
+    font: inherit; background: #fff; color: var(--ink);
+  }
+  select:focus, input:focus, button:focus-visible { outline: 3px solid #7fb8c4; outline-offset: 1px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 140px; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 6px; padding: 10px 16px; cursor: pointer;
+    background: var(--brand); color: var(--brand-ink);
+  }
+  button.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .checks label {
+    display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; font-weight: 400;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer;
+  }
+  .checks input { width: auto; }
+  .linkbtn { background: none; color: var(--brand); padding: 0; font-weight: 500; text-decoration: underline; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .fatal { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); border-radius: 8px; padding: 16px; }
+  .hidden { display: none !important; }
+
+  .open-item { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 0; border-top: 1px solid var(--line); }
+  .open-item:first-of-type { border-top: 0; }
+  .open-item small { color: var(--muted); display: block; }
+
+  /* session screen */
+  .sess-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 13px; font-weight: 600; background: var(--info-bg); color: var(--brand); }
+  .tag.no { background: #eceeea; color: var(--muted); }
+  .scanbar { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 8px 0 10px; }
+  .scanbox { display: flex; gap: 8px; }
+  #scan { font-size: 20px; padding: 14px 14px; border: 2px solid var(--brand); direction: ltr; text-align: right; }
+  .latebox { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; font-size: 14px; }
+  .latebox input[type=time] { width: auto; }
+
+  #result { border-radius: 8px; padding: 18px 20px; margin: 4px 0 14px; border: 2px solid var(--line); background: #fff; min-height: 118px; }
+  #result .big { font-size: 26px; font-weight: 700; line-height: 1.3; }
+  #result .line { margin-top: 4px; font-size: 16px; }
+  #result.ok { background: var(--ok-bg); border-color: var(--ok); color: #0f4a2c; }
+  #result.late { background: var(--late-bg); border-color: var(--late); color: #5e3900; }
+  #result.bad { background: var(--bad-bg); border-color: var(--bad); color: #7a1912; }
+  #result.idle { color: var(--muted); }
+
+  .counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .counter { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px; text-align: center; }
+  .counter b { display: block; font-size: 24px; line-height: 1.2; }
+  .counter span { font-size: 13px; color: var(--muted); }
+  .counter.ok b { color: var(--ok); } .counter.late b { color: var(--late); } .counter.none b { color: var(--bad); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 15px; vertical-align: middle; }
+  th { font-size: 13px; color: var(--muted); font-weight: 500; }
+  td.st { font-weight: 600; }
+  td.st.PRESENT { color: var(--ok); } td.st.LATE { color: var(--late); } td.st.ABSENT_LATE { color: var(--bad); } td.st.none { color: var(--muted); font-weight: 400; }
+  .table-wrap { overflow-x: auto; }
+
+  /* modal */
+  #modal { position: fixed; inset: 0; background: rgba(23,33,29,.5); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  #modal.open { display: flex; }
+  .dialog { background: #fff; border-radius: 8px; padding: 20px; width: 100%; max-width: 420px; }
+  .dialog h3 { margin: 0 0 8px; font-size: 18px; }
+  #mText { white-space: pre-line; }
+  .head-actions { display: flex; gap: 8px; }
+  .dialog .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .cand { display: block; width: 100%; text-align: right; background: #fff; color: var(--ink); border: 1px solid var(--line); margin-top: 6px; font-weight: 500; }
+  .cand small { color: var(--muted); font-weight: 400; display: block; }
+
+  .netbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; padding: 6px 10px; border-radius: 6px; margin-top: 8px; background: var(--ok-bg); color: #0f4a2c; }
+  .netbar.off { background: var(--late-bg); color: #5e3900; }
+  .tag.pend { background: var(--late-bg); color: var(--late); }
+  @media (max-width: 520px) { .counters { grid-template-columns: repeat(2, 1fr); } #result .big { font-size: 22px; } }
+  input[type=password] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; color: var(--ink); direction: ltr; text-align: right; }
+  input[type=password]:focus { outline: 3px solid #7fb8c4; outline-offset: 1px; }
+  .authov { position: fixed; inset: 0; background: var(--paper); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+  .authbox { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 24px; width: 100%; max-width: 380px; }
+  .authbox h1 { font-size: 22px; margin: 0 0 4px; }
+  .autherr { background: var(--bad-bg); color: var(--bad); border-radius: 6px; padding: 8px 10px; margin-top: 12px; font-size: 14px; }
+  .userbar { font-size: 14px; margin: -6px 0 14px; color: var(--muted); }
+  .ulink { background: none; color: var(--brand); padding: 0; font: inherit; font-weight: 500; text-decoration: underline; border: 0; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="loading" class="card">جارٍ التحميل…</div>
+  <div id="fatal" class="fatal hidden"></div>
+
+  <!-- HOME -->
+  <section id="home" class="hidden">
+    <h1>تسجيل الحضور</h1>
+    <p class="sub" id="who"></p>
+    <div class="userbar"><button class="ulink" id="pwBtn">تغيير كلمة المرور</button> · <button class="ulink" id="outBtn">خروج</button></div>
+
+    <div class="card hidden" id="reportCard">
+      <h2>غيابات طلبتي</h2>
+      <p class="hint" style="margin:0 0 10px">جدول غيابات طلبة مقاييسك (للتقويم)، قابل للتنزيل.</p>
+      <button class="ghost" id="reportBtn">افتح التقرير</button>
+    </div>
+
+    <div class="card hidden" id="pendCard">
+      <h2>مسحات غير مزامنة</h2>
+      <p id="pendText" class="hint" style="margin:0 0 10px"></p>
+      <button id="pendSync">زامن الآن</button>
+    </div>
+
+    <div class="card" id="openCard">
+      <h2>حصص مفتوحة</h2>
+      <div id="openList"></div>
+    </div>
+
+    <div class="card" id="newCard">
+      <h2>حصة جديدة</h2>
+      <label for="mod">المقياس</label>
+      <select id="mod"></select>
+
+      <div class="row">
+        <div>
+          <label for="type">نوع الحصة</label>
+          <select id="type">
+            <option value="LECTURE">محاضرة</option>
+            <option value="JOINT_LECTURE">محاضرة مشتركة</option>
+            <option value="TD">TD</option>
+            <option value="TP">TP</option>
+          </select>
+        </div>
+        <div><label for="date">التاريخ</label><input type="date" id="date"></div>
+        <div><label for="start">زمن البداية</label><input type="time" id="start"></div>
+        <div><label for="dur">المدة (دقيقة)</label><input type="number" id="dur" value="90" min="15" step="5"></div>
+      </div>
+
+      <label>الأفواج المعنية</label>
+      <div class="checks" id="groups"></div>
+      <div class="hint"><button class="linkbtn" id="allGroups" type="button">عرض كل الأفواج</button></div>
+
+      <p class="hint" id="countedHint"></p>
+      <div style="margin-top:14px"><button id="startBtn">ابدأ الحصة</button></div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="reportView" class="hidden">
+    <div class="sess-head">
+      <div><h1>غيابات طلبتي</h1><p class="sub">للتقويم: الحصص المغلقة فقط. لا يظهر الرقم الوطني ولا البريد.</p></div>
+      <button class="ghost small" id="rpBack">رجوع</button>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div style="flex:2 1 220px"><label for="rpMod">المقياس</label><select id="rpMod"></select></div>
+        <div><label for="rpScope">الحصص</label>
+          <select id="rpScope"><option value="mine">حصصي فقط</option><option value="all">كل حصص المقياس</option></select></div>
+        <div><label for="rpGroup">الفوج</label><select id="rpGroup"><option value="">كل الأفواج</option></select></div>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="rpGo">اعرض</button>
+        <button class="ghost" id="rpCsv" disabled>تنزيل (CSV)</button>
+        <button class="ghost" id="rpCopy" disabled>نسخ للصق في Excel</button>
+      </div>
+      <div id="rpMsg" class="hint"></div>
+    </div>
+    <div id="rpOut"></div>
+  </section>
+
+  <!-- SESSION -->
+  <section id="sessionView" class="hidden">
+    <div class="sess-head">
+      <div>
+        <h1 id="sTitle"></h1>
+        <p class="sub" id="sMeta"></p>
+      </div>
+      <div class="head-actions"><button class="ghost small" id="backBtn">رجوع</button><button class="small" id="closeBtn">إغلاق الحصة</button></div>
+    </div>
+
+    <div class="scanbar">
+      <div class="scanbox">
+        <input type="text" id="scan" autocomplete="off" placeholder="مرّر البطاقة، أو اكتب رقم التسجيل أو الاسم ثم Enter">
+        <button id="scanBtn">سجّل</button>
+      </div>
+      <div id="netbar" class="netbar">متصل</div>
+      <div class="latebox">
+        <label style="margin:0;display:flex;align-items:center;gap:6px;font-weight:400">
+          <input type="checkbox" id="lateMode" style="width:auto"> إدخال لاحق (بوقت فعلي سابق)
+        </label>
+        <input type="time" id="lateTime" class="hidden">
+      </div>
+    </div>
+
+    <div id="result" class="idle"><div class="big">جاهز للمسح</div><div class="line">ستظهر نتيجة كل بطاقة هنا.</div></div>
+
+    <div class="counters">
+      <div class="counter ok"><b id="cPresent">0</b><span>حاضر</span></div>
+      <div class="counter late"><b id="cLate">0</b><span>متأخر</span></div>
+      <div class="counter none"><b id="cNone">0</b><span>لم يحضر بعد</span></div>
+      <div class="counter"><b id="cTotal">0</b><span>عدد الطلبة المعنيين</span></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="align-items:center">
+        <div><h2 style="margin:0">قائمة الطلبة</h2></div>
+        <div><input type="text" id="filter" placeholder="بحث بالاسم أو الرقم أو الفوج"></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>الاسم</th><th>الفوج</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="rosterBody"></tbody>
+        </table>
+      </div>
+      <p class="hint">«تسجيل يدوي» يُسجَّل بطريقة «يدوي» مع ملاحظة «نسي البطاقة». إغلاق الحصة وحساب الغيابات يُضاف في المرحلة التالية.</p>
+    </div>
+  </section>
+</main>
+
+<div id="authOverlay" class="authov hidden">
+  <div class="authbox">
+    <h1 id="authTitle">تسجيل الدخول</h1>
+    <p class="sub" id="authSub">نظام متابعة الحضور</p>
+    <div id="authLogin">
+      <label for="auUser">اسم المستخدم</label>
+      <input type="text" id="auUser" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" style="text-align:right">
+      <label for="auPass">كلمة المرور</label>
+      <input type="password" id="auPass" autocomplete="current-password">
+    </div>
+    <div id="authChange" class="hidden">
+      <label for="auOld">كلمة المرور الحالية</label><input type="password" id="auOld" autocomplete="current-password">
+      <label for="auNew">كلمة المرور الجديدة</label><input type="password" id="auNew" autocomplete="new-password">
+      <label for="auNew2">أعد كتابتها</label><input type="password" id="auNew2" autocomplete="new-password">
+      <p class="hint">8 أحرف على الأقل، حروف وأرقام معاً.</p>
+    </div>
+    <div id="authErr" class="autherr hidden"></div>
+    <div style="margin-top:14px;display:flex;gap:8px"><button id="authBtn">دخول</button><button id="authCancel" class="ghost hidden">إلغاء</button></div>
+  </div>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true">
+  <div class="dialog">
+    <h3 id="mTitle"></h3>
+    <div id="mText"></div>
+    <div id="mCands"></div>
+    <div class="actions" id="mActions"></div>
+  </div>
+</div>
+
+<script>
+var ctx = null, view = null, rosterMap = {}, queue = [], busy = false, showAllGroups = false;
+var offline = false, pingTimer = null, syncing = false, memPending = [], QKEY = 'att_offline_queue_v1';
+var TYPE_LABEL = { LECTURE: 'محاضرة', JOINT_LECTURE: 'محاضرة مشتركة', TD: 'TD', TP: 'TP', STUDY_DAY: 'يوم دراسي' };
+var STATUS_LABEL = { PRESENT: 'حاضر', LATE: 'متأخر', ABSENT_LATE: 'غائب (تأخر مفرط)' };
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+/* ---------- sign-in (standalone page: every call goes to the web app as a simple POST request) ---------- */
+// Address of the system web app (Deploy > Manage deployments > Web app URL). Change it only if the deployment changes.
+var APP_URL = 'https://script.google.com/macros/s/AKfycbwON4IESSoYuuZ46--mBwbm0YdrC-p7kC_vZKsa_1L-NfhqY-XpEK1u-praOwaRDZZ2/exec';
+var TOKEN_KEY = 'att_token_v1', memToken = '', authMode = 'login', authForced = true;
+function getToken() { try { return localStorage.getItem(TOKEN_KEY) || memToken; } catch (e) { return memToken; } }
+function setToken(t) {
+  memToken = t || '';
+  try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) { /* storage unavailable */ }
+}
+
+function post(body) {
+  return fetch(APP_URL, {
+    method: 'POST', redirect: 'follow', credentials: 'omit',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },        // simple request: no CORS preflight
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); })
+    .catch(function () { throw new Error('Network error: failed to fetch'); });
+}
+function unwrap(res) {
+  if (res && res.ok) return res.data;
+  throw new Error((res && res.error) || 'حدث خطأ. أعد المحاولة.');
+}
+
+function call(fn, args) {
+  return post({ action: 'api', token: getToken(), fn: fn, args: args || [] }).then(function (res) {
+    if (res && res.ok) return res.data;
+    var msg = (res && res.error) || 'حدث خطأ.', er;
+    if (/AUTH_REQUIRED/.test(msg)) { setToken(''); showAuth('login', true); er = new Error('AUTH_REQUIRED'); er.auth = true; throw er; }
+    if (/PASSWORD_CHANGE_REQUIRED/.test(msg)) { showAuth('change', true); er = new Error('PASSWORD_CHANGE_REQUIRED'); er.auth = true; throw er; }
+    throw new Error(msg);
+  });
+}
+
+function showAuth(mode, forced) {
+  authMode = mode; authForced = !!forced;
+  $('authOverlay').classList.remove('hidden');
+  $('authLogin').classList.toggle('hidden', mode !== 'login');
+  $('authChange').classList.toggle('hidden', mode !== 'change');
+  $('authTitle').textContent = mode === 'login' ? 'تسجيل الدخول' : 'تغيير كلمة المرور';
+  $('authSub').textContent = mode === 'login' ? 'نظام متابعة الحضور' : (forced ? 'يجب تغيير كلمة المرور المؤقتة قبل المتابعة.' : '');
+  $('authBtn').textContent = mode === 'login' ? 'دخول' : 'احفظ كلمة المرور';
+  $('authCancel').classList.toggle('hidden', mode === 'login' || authForced);
+  $('authErr').classList.add('hidden');
+  setTimeout(function () { $(mode === 'login' ? 'auUser' : 'auOld').focus(); }, 30);
+}
+function hideAuth() {
+  $('authOverlay').classList.add('hidden');
+  ['auPass', 'auOld', 'auNew', 'auNew2'].forEach(function (id) { $(id).value = ''; });
+}
+function authError(msg) { $('authErr').textContent = msg; $('authErr').classList.remove('hidden'); }
+
+async function authSubmit() {
+  var btn = $('authBtn'); btn.disabled = true; $('authErr').classList.add('hidden');
+  try {
+    if (authMode === 'login') {
+      var u = $('auUser').value.trim(), p = $('auPass').value;
+      var res = await post({ action: 'login', username: u, password: p }).then(unwrap);
+      setToken(res.token);
+      if (res.user.mustChange) { $('auOld').value = p; $('auPass').value = ''; showAuth('change', true); }
+      else { hideAuth(); init(); }
+    } else {
+      var n1 = $('auNew').value, n2 = $('auNew2').value;
+      if (n1 !== n2) throw new Error('كلمتا المرور الجديدتان غير متطابقتين.');
+      await call('changeMyPassword', [$('auOld').value, n1]);
+      var wasForced = authForced;
+      hideAuth();
+      if (wasForced) init(); else await dialog('تم', 'غُيّرت كلمة المرور.', [{ label: 'حسناً', value: true }]);
+    }
+  } catch (e) { if (!e.auth) authError(e.message); }
+  btn.disabled = false;
+}
+
+function doLogout() {
+  var t = getToken();
+  setToken('');
+  post({ action: 'logout', token: t }).catch(function () { /* ignore */ });
+  ctx = null;
+  showAuth('login', true);
+}
+
+$('authBtn').addEventListener('click', authSubmit);
+$('authCancel').addEventListener('click', hideAuth);
+['auUser', 'auPass', 'auOld', 'auNew', 'auNew2'].forEach(function (id) {
+  $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); authSubmit(); } });
+});
+$('pwBtn').addEventListener('click', function () { showAuth('change', false); });
+$('outBtn').addEventListener('click', doLogout);
+
+function show(id) { ['loading', 'home', 'sessionView', 'reportView'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function fatal(msg) { $('loading').classList.add('hidden'); $('fatal').textContent = msg; $('fatal').classList.remove('hidden'); }
+
+
+/* ---------- offline support ---------- */
+function loadPending() {
+  try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return memPending; }
+}
+function savePending(q) {
+  memPending = q;
+  try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (e) { /* storage unavailable: memory only */ }
+}
+function pendingFor(sid) { return loadPending().filter(function (i) { return i.sid === sid; }); }
+
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function hhmm(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function toMin(t) { var p = String(t).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function normAr(s) {
+  return String(s || '').toLowerCase().trim()
+    .replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064A')
+    .replace(/[\u0640\u064B-\u0652]/g, '').replace(/\s+/g, '');
+}
+function statusFor(late) {
+  var s = view.settings || { grace: 10, absentLate: 30 };
+  return late <= s.grace ? 'PRESENT' : (late <= s.absentLate ? 'LATE' : 'ABSENT_LATE');
+}
+
+function callT(fn, args, ms) {
+  return new Promise(function (resolve, reject) {
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
+    call(fn, args).then(function (v) { if (!done) { done = true; clearTimeout(t); resolve(v); } },
+                        function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
+  });
+}
+function isOfflineError(e) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return /timeout|network|failed to fetch|load failed|connection|offline|ERR_|net::|server error occurred|unable to connect/i.test(String(e && e.message));
+}
+
+function setOffline(flag) {
+  if (offline === flag) { updateNetbar(); return; }
+  offline = flag;
+  updateNetbar();
+  if (flag) { if (!pingTimer) pingTimer = setInterval(probe, 12000); }
+  else if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+}
+
+function updateNetbar() {
+  var bar = $('netbar');
+  if (!bar) return;
+  var n = view ? pendingFor(view.session.id).length : 0;
+  bar.className = 'netbar' + (offline ? ' off' : '');
+  bar.innerHTML = (offline ? '<b>غير متصل.</b> تُحفظ المسحات على هذا الجهاز وتُرسل عند عودة الاتصال.' : 'متصل') +
+    (n ? ' · مسحات غير مزامنة: <b>' + n + '</b> <button class="small" id="syncBtn">زامن الآن</button>' : '');
+}
+$('netbar').addEventListener('click', function (e) { if (e.target.id === 'syncBtn') syncCurrent(true); });
+
+async function probe() {
+  try { await callT('ping', [], 8000); } catch (e) { return; }
+  if (offline) setOffline(false);
+  await syncCurrent(true);
+}
+window.addEventListener('online', probe);
+window.addEventListener('offline', function () { setOffline(true); });
+
+function applyPending() {
+  if (!view) return;
+  pendingFor(view.session.id).forEach(function (p) {
+    var r = rosterMap[p.studentId];
+    if (r && !r.log) {
+      var late = Math.max(0, toMin(p.entryTime) - toMin(view.session.start));
+      r.log = { time: p.entryTime, late: late, status: statusFor(late), method: p.method, mode: 'OFFLINE', pending: true };
+    }
+  });
+}
+
+/** Sends the pending scans of one session; they are removed from the device only when the server confirms. */
+async function syncSession(sid) {
+  var items = pendingFor(sid);
+  if (!items.length) return { ok: true, saved: 0, duplicates: 0 };
+  var res = await callT('syncScans', [{ sessionId: sid, items: items.map(function (i) {
+    return { studentId: i.studentId, entryTime: i.entryTime, deviceTime: i.deviceTime, method: i.method };
+  }) }], 60000);
+  if (res && res.ok) {
+    var gone = {};
+    items.forEach(function (i) { gone[i.id] = true; });
+    savePending(loadPending().filter(function (i) { return !gone[i.id]; }));
+  }
+  return res;
+}
+
+async function syncCurrent(showMsg) {
+  if (syncing || !view) return;
+  var sid = view.session.id;
+  if (!pendingFor(sid).length) { updateNetbar(); return; }
+  syncing = true;
+  try {
+    var res = await syncSession(sid);
+    if (!res.ok) {
+      showResult('late', 'لم تتم المزامنة', res.message || '');
+    } else {
+      view = await callT('getSessionView', [sid], 30000);
+      rosterMap = {}; view.roster.forEach(function (r) { rosterMap[r.id] = r; });
+      applyPending(); renderRoster();
+      if (showMsg) showResult('ok', 'تمت المزامنة', 'حُفظت ' + res.saved + ' مسحة' + (res.duplicates ? ' · مكرَّرة تُجوهلت: ' + res.duplicates : ''));
+    }
+  } catch (e) {
+    if (isOfflineError(e)) setOffline(true); else showResult('bad', 'تعذّرت المزامنة', e.message);
+  }
+  syncing = false;
+  updateNetbar();
+}
+
+function findLocal(v) {
+  var all = view.roster, lv = v.toLowerCase(), i;
+  for (i = 0; i < all.length; i++) if (all[i].uid && String(all[i].uid).toLowerCase() === lv) return { r: all[i], method: 'CARD' };
+  for (i = 0; i < all.length; i++) if (String(all[i].reg).toLowerCase() === lv) return { r: all[i], method: 'MANUAL' };
+  var q = normAr(v);
+  if (q.length < 2) return null;
+  var ex = all.filter(function (x) { return normAr(x.name) === q; });
+  if (!ex.length && q.length >= 3) ex = all.filter(function (x) { return normAr(x.name).indexOf(q) >= 0; });
+  if (ex.length === 1) return { r: ex[0], method: 'MANUAL' };
+  if (ex.length > 1) return { candidates: ex.slice(0, 8) };
+  return null;
+}
+
+/** Records a scan on this device only (no connection). */
+async function localScan(item) {
+  var r = null, method = 'MANUAL';
+  if (item.studentId) {
+    r = rosterMap[item.studentId];
+  } else {
+    var found = findLocal(String(item.identifier || '').trim());
+    if (found && found.candidates) {
+      var id = await pickCandidate({ message: 'يوجد أكثر من طالب مطابق، اختر الصحيح:', candidates: found.candidates });
+      if (!id) { showResult('late', 'أُلغي', 'لم يُسجَّل شيء.'); return; }
+      r = rosterMap[id];
+    } else if (found) { r = found.r; method = found.method; }
+  }
+  if (!r) {
+    showResult('bad', 'غير موجود في قائمة الحصة', 'أثناء انقطاع الاتصال يمكن تسجيل طلبة هذه الحصة فقط. أعد المحاولة بعد عودة الاتصال.');
+    beep(false);
+    return;
+  }
+  if (r.log) { showResult('late', 'مسجّل مسبقاً', r.name); beep(false); return; }
+
+  var t = item.entryTime || hhmm(new Date());
+  var late = Math.max(0, toMin(t) - toMin(view.session.start));
+  var status = statusFor(late);
+  var q = loadPending();
+  q.push({ id: Date.now() + '-' + Math.floor(Math.random() * 1e6), sid: view.session.id, studentId: r.id, name: r.name,
+           entryTime: t, deviceTime: new Date().toISOString(), method: method });
+  savePending(q);
+  r.log = { time: t, late: late, status: status, method: method, mode: 'OFFLINE', pending: true };
+  renderRoster(); updateNetbar();
+
+  var kind = status === 'PRESENT' ? 'ok' : status === 'LATE' ? 'late' : 'bad';
+  showResult(kind, r.name + ' — ' + STATUS_LABEL[status] + ' (محفوظ على الجهاز)',
+             r.group + ' · ' + t + (late ? ' · تأخر ' + late + ' د' : '') + (method === 'MANUAL' ? ' · يدوي' : '') + ' · بانتظار المزامنة');
+  beep(status !== 'ABSENT_LATE');
+}
+
+/* ---------- sound ---------- */
+var audio = null;
+function beep(good) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.connect(g); g.connect(audio.destination);
+    o.frequency.value = good ? 880 : 220; g.gain.value = 0.08;
+    o.start(); o.stop(audio.currentTime + (good ? 0.12 : 0.35));
+  } catch (e) { /* sound is optional */ }
+}
+
+/* ---------- init / home ---------- */
+async function init() {
+  try {
+    $('fatal').classList.add('hidden');
+    ctx = await call('getContext', []);
+    $('who').textContent = ctx.professor.name + ' · ' + ctx.professor.email;
+    renderHome();
+    show('home');
+  } catch (e) {
+    if (e && e.auth) return;
+    var m = e.message;
+    if (/للأساتذة/.test(m)) m += ' إن كان حسابك للإدارة فافتح صفحة الإدارة (admin.html).';
+    fatal(m);
+  }
+}
+
+function renderHome() {
+  var sel = $('mod');
+  sel.innerHTML = ctx.modules.map(function (m) {
+    return '<option value="' + esc(m.code) + '">' + esc(m.name) + ' (' + esc(m.code) + ' - ' + esc(m.level) + ')</option>';
+  }).join('');
+  if (!ctx.modules.length) sel.innerHTML = '<option value="">لا توجد مقاييس مسندة إليك</option>';
+  $('date').value = ctx.today;
+  $('start').value = ctx.now;
+  renderGroups(); updateCountedHint();
+  renderOpen();
+  $('newCard').classList.toggle('hidden', !ctx.modules.length);
+  $('reportCard').classList.toggle('hidden', !ctx.modules.length);
+  var np = loadPending().length;
+  $('pendCard').classList.toggle('hidden', !np);
+  if (np) $('pendText').textContent = 'لديك ' + np + ' مسحة محفوظة على هذا الجهاز لم تُرسل بعد.';
+}
+
+$('pendSync').addEventListener('click', async function () {
+  var btn = this; btn.disabled = true;
+  var sids = {}, saved = 0, problems = [];
+  loadPending().forEach(function (i) { sids[i.sid] = true; });
+  for (var sid in sids) {
+    try {
+      var res = await syncSession(sid);
+      if (res.ok) saved += res.saved; else problems.push(sid + ': ' + res.message);
+    } catch (e) { problems.push(sid + ': ' + e.message); }
+  }
+  btn.disabled = false;
+  await dialog('نتيجة المزامنة', 'حُفظت ' + saved + ' مسحة.' + (problems.length ? '\n' + problems.join('\n') : ''), [{ label: 'حسناً', value: true }]);
+  renderHome();
+});
+
+function currentModule() { return ctx.modules.filter(function (m) { return m.code === $('mod').value; })[0]; }
+
+/** A module without specialty, or with "الكل", serves every specialty of its level. */
+function specOk(m, g) {
+  var specs = m.specs || [];
+  if (!specs.length) return true;
+  for (var i = 0; i < specs.length; i++) {
+    if (/^(الكل|all|\*)$/i.test(specs[i].trim())) return true;
+    if (normAr(specs[i]) === normAr(g.specialty)) return true;
+  }
+  return false;
+}
+
+function renderGroups() {
+  var m = currentModule();
+  var list = ctx.groups.filter(function (g) { return showAllGroups || !m || (g.level === m.level && specOk(m, g)); });
+  $('groups').innerHTML = list.length ? list.map(function (g) {
+    return '<label><input type="checkbox" value="' + esc(g.code) + '"> ' + esc(g.code) + '</label>';
+  }).join('') : '<span class="hint">لا توجد أفواج مطابقة لمستوى المقياس وتخصصه.</span>';
+}
+
+function updateCountedHint() {
+  var m = currentModule();
+  if (!m) { $('countedHint').textContent = ''; return; }
+  var c = m.counts[$('type').value];
+  $('countedHint').textContent = c ? 'غياب هذه الحصة يُحتسب في الإنذارات.' : 'غياب هذه الحصة لا يُحتسب في الإنذارات (يُسجَّل للإحصاء فقط).';
+}
+
+function renderOpen() {
+  var box = $('openList');
+  $('openCard').classList.toggle('hidden', !ctx.openSessions.length);
+  box.innerHTML = ctx.openSessions.map(function (s) {
+    return '<div class="open-item"><div><b>' + esc(s.moduleName) + '</b> · ' + esc(TYPE_LABEL[s.type] || s.type) +
+      '<small>' + esc(s.date) + ' ' + esc(s.start) + ' · ' + esc(s.groups.join('، ')) + '</small></div>' +
+      '<button class="small" data-open="' + esc(s.id) + '">متابعة</button></div>';
+  }).join('');
+}
+
+$('mod').addEventListener('change', function () { renderGroups(); updateCountedHint(); });
+$('type').addEventListener('change', updateCountedHint);
+$('allGroups').addEventListener('click', function () { showAllGroups = !showAllGroups; this.textContent = showAllGroups ? 'عرض أفواج المقياس فقط' : 'عرض كل الأفواج'; renderGroups(); });
+$('openList').addEventListener('click', function (e) { var id = e.target.getAttribute('data-open'); if (id) openSession(id); });
+
+$('startBtn').addEventListener('click', async function () {
+  var btn = this;
+  var groups = Array.prototype.slice.call($('groups').querySelectorAll('input:checked')).map(function (i) { return i.value; });
+  btn.disabled = true;
+  try {
+    var r = await call('createSession', [{
+      moduleCode: $('mod').value, type: $('type').value, groups: groups,
+      date: $('date').value, start: $('start').value, duration: $('dur').value
+    }]);
+    await openSession(r.id);
+  } catch (e) { await dialog('تعذّر إنشاء الحصة', e.message, [{ label: 'حسناً', value: true }]); }
+  btn.disabled = false;
+});
+
+/* ---------- session screen ---------- */
+async function openSession(id) {
+  show('loading');
+  try {
+    view = await call('getSessionView', [id]);
+    rosterMap = {};
+    view.roster.forEach(function (r) { rosterMap[r.id] = r; });
+    var s = view.session;
+    $('sTitle').textContent = s.moduleName;
+    $('sMeta').innerHTML = esc(TYPE_LABEL[s.type] || s.type) + ' · ' + esc(s.date) + ' ' + esc(s.start) + ' · ' + esc(s.groups.join('، ')) +
+      ' &nbsp;<span class="tag' + (s.counted ? '' : ' no') + '">' + (s.counted ? 'تُحتسب' : 'لا تُحتسب') + '</span>';
+    resetResult();
+    applyPending();
+    renderRoster();
+    updateNetbar();
+    show('sessionView');
+    if (pendingFor(s.id).length) syncCurrent(true);
+    $('scan').value = ''; $('scan').focus();
+  } catch (e) { show('home'); await dialog('تعذّر فتح الحصة', e.message, [{ label: 'حسناً', value: true }]); }
+}
+
+$('backBtn').addEventListener('click', async function () {
+  show('loading');
+  try { ctx = await call('getContext', []); renderHome(); } catch (e) { fatal(e.message); return; }
+  show('home');
+});
+
+$('closeBtn').addEventListener('click', async function () {
+  var btn = this;
+  if (busy || queue.length) {
+    await dialog('انتظر قليلاً', 'هناك مسحات قيد المعالجة. أعد المحاولة بعد لحظات.', [{ label: 'حسناً', value: true }]);
+    return;
+  }
+  var pend = pendingFor(view.session.id).length;
+  if (pend) {
+    if (offline) {
+      await dialog('لا يمكن الإغلاق الآن', 'لديك ' + pend + ' مسحة غير متزامنة. اتصل بالإنترنت وزامن أولاً حتى لا تُحسب غائبة.', [{ label: 'حسناً', value: true }]);
+      return;
+    }
+    await syncCurrent(false);
+    if (pendingFor(view.session.id).length) {
+      await dialog('تعذّرت المزامنة', 'لا يمكن إغلاق الحصة قبل مزامنة المسحات المحفوظة على جهازك.', [{ label: 'حسناً', value: true }]);
+      return;
+    }
+  }
+  var p = Number($('cPresent').textContent), l = Number($('cLate').textContent), n = Number($('cNone').textContent);
+  var msg = 'حاضر: ' + p + '، متأخر: ' + l + '، لم يحضر: ' + n + '.\n' +
+    (n ? 'سيُسجَّل الغائبون في السجل.\n' : '') +
+    (view.session.counted ? 'هذه الحصة تُحتسب في الإنذارات.' : 'هذه الحصة لا تُحتسب في الإنذارات.') +
+    '\nبعد الإغلاق لا يمكن التسجيل فيها.';
+  var yes = await dialog('إغلاق الحصة؟', msg, [{ label: 'أغلق الحصة', value: true }, { label: 'إلغاء', value: false, ghost: true }]);
+  if (!yes) return;
+  btn.disabled = true;
+  try {
+    var r = await call('closeSession', [view.session.id]);
+    var lines = ['الحاضرون: ' + r.present + '، المتأخرون: ' + r.late + '، الغائبون: ' + r.absent];
+    if (r.alerts) {
+      lines.push('رسائل البريد المرسلة: ' + r.alerts.sent);
+      if (r.alerts.skipped) lines.push('طلبة بلا بريد صالح (لم يُرسل لهم): ' + r.alerts.skipped);
+      if (r.alerts.pending) lines.push('رسائل لم تُرسل بعد وستُعاد محاولتها: ' + r.alerts.pending);
+      if (r.alerts.preview && r.alerts.preview.length) lines.push('وضع التجربة، لم يُرسل شيء: ' + r.alerts.preview.join(' | '));
+    }
+    await dialog('أُغلقت الحصة', lines.join('\n'), [{ label: 'حسناً', value: true }]);
+    ctx = await call('getContext', []); renderHome(); show('home');
+  } catch (e) {
+    await dialog('تعذّر الإغلاق', e.message, [{ label: 'حسناً', value: true }]);
+  }
+  btn.disabled = false;
+});
+
+function resetResult() {
+  var r = $('result'); r.className = 'idle';
+  r.innerHTML = '<div class="big">جاهز للمسح</div><div class="line">ستظهر نتيجة كل بطاقة هنا.</div>';
+}
+
+function showResult(kind, title, line) {
+  var r = $('result'); r.className = kind;
+  r.innerHTML = '<div class="big">' + esc(title) + '</div><div class="line">' + esc(line || '') + '</div>';
+}
+
+function renderRoster() {
+  var q = ($('filter').value || '').trim().toLowerCase();
+  var rows = view.roster.slice().sort(function (a, b) {
+    var an = a.log ? 1 : 0, bn = b.log ? 1 : 0;
+    return an - bn || a.name.localeCompare(b.name, 'ar');
+  }).filter(function (r) {
+    return !q || (r.name + ' ' + r.reg + ' ' + r.group).toLowerCase().indexOf(q) >= 0;
+  });
+  $('rosterBody').innerHTML = rows.map(function (r) {
+    var st = r.log ? STATUS_LABEL[r.log.status] + ' · ' + esc(r.log.time) + (r.log.method === 'MANUAL' ? ' (يدوي)' : '') + (r.log.pending ? ' <span class="tag pend">غير متزامن</span>' : '') : 'لم يحضر بعد';
+    var cls = r.log ? r.log.status : 'none';
+    return '<tr><td>' + esc(r.name) + (r.extra ? ' <span class="tag no">إضافي</span>' : '') + '<div class="hint" style="margin:0">' + esc(r.reg) + '</div></td>' +
+      '<td>' + esc(r.group) + '</td><td class="st ' + cls + '">' + st + '</td>' +
+      '<td>' + (r.log ? '' : '<button class="small ghost" data-manual="' + esc(r.id) + '">تسجيل يدوي</button>') + '</td></tr>';
+  }).join('');
+
+  var p = 0, l = 0, n = 0, total = 0;
+  view.roster.forEach(function (r) {
+    if (r.extra) return;
+    total++;
+    if (!r.log) n++; else if (r.log.status === 'PRESENT') p++; else l++;
+  });
+  $('cPresent').textContent = p; $('cLate').textContent = l; $('cNone').textContent = n; $('cTotal').textContent = total;
+}
+
+$('filter').addEventListener('input', renderRoster);
+$('rosterBody').addEventListener('click', function (e) {
+  var id = e.target.getAttribute('data-manual');
+  if (id) { submit({ studentId: id }); }
+});
+
+$('lateMode').addEventListener('change', function () {
+  $('lateTime').classList.toggle('hidden', !this.checked);
+  if (this.checked && !$('lateTime').value) $('lateTime').value = view ? view.session.start : '';
+});
+
+$('scan').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); doScan(); }
+});
+$('scanBtn').addEventListener('click', doScan);
+
+function doScan() {
+  var v = $('scan').value.trim();
+  if (!v) { $('scan').focus(); return; }
+  $('scan').value = '';
+  submit({ identifier: v });
+}
+
+/* ---------- scan queue (scans typed quickly are never lost) ---------- */
+function submit(item) {
+  if ($('lateMode').checked) {
+    if (!/^\d{2}:\d{2}$/.test($('lateTime').value)) { showResult('bad', 'وقت غير صالح', 'أدخل وقت الدخول الفعلي أو ألغِ «إدخال لاحق».'); return; }
+    item.entryTime = $('lateTime').value;
+  }
+  item.deviceTime = new Date().toISOString();
+  queue.push(item);
+  processQueue();
+}
+
+async function processQueue() {
+  if (busy) return;
+  busy = true;
+  while (queue.length) {
+    var item = queue.shift();
+    try { await handleScan(item); }
+    catch (e) { showResult('bad', 'خطأ', e.message); beep(false); }
+  }
+  busy = false;
+  $('scan').focus();
+}
+
+async function handleScan(item) {
+  if (offline) { await localScan(item); return; }
+  try { await onlineScan(item); }
+  catch (e) {
+    if (isOfflineError(e)) { setOffline(true); await localScan(item); }
+    else throw e;
+  }
+}
+
+async function onlineScan(item) {
+  var req = Object.assign({ sessionId: view.session.id }, item);
+  var res = await callT('recordScan', [req], 15000);
+  for (var i = 0; i < 5 && !res.ok; i++) {
+    if (res.code === 'AMBIGUOUS') {
+      var id = await pickCandidate(res);
+      if (!id) { showResult('late', 'أُلغي', 'لم يُسجَّل شيء.'); return; }
+      req.studentId = id; delete req.identifier;
+    } else if (res.code === 'CONFIRM_OUT_OF_GROUP' || res.code === 'CONFIRM_MANUAL_CAP') {
+      var yes = await dialog('تأكيد', res.message, [{ label: 'نعم، سجّل', value: true }, { label: 'إلغاء', value: false, ghost: true }]);
+      if (!yes) { showResult('late', 'أُلغي', 'لم يُسجَّل شيء.'); return; }
+      req.force = Object.assign({}, req.force);
+      req.force[res.code === 'CONFIRM_OUT_OF_GROUP' ? 'outOfGroup' : 'manualCap'] = true;
+      req.studentId = res.student.id; delete req.identifier;
+    } else {
+      showResult(res.code === 'DUPLICATE' ? 'late' : 'bad', res.code === 'DUPLICATE' ? 'مسجّل مسبقاً' : 'لم يُسجَّل', res.message);
+      beep(false);
+      return;
+    }
+    res = await callT('recordScan', [req], 15000);
+  }
+  if (!res.ok) { showResult('bad', 'لم يُسجَّل', res.message || 'حدث خطأ.'); beep(false); return; }
+
+  var e = res.entry;
+  var r = rosterMap[e.id];
+  if (!r) { r = { id: e.id, name: e.name, reg: e.reg, group: e.group, extra: true, log: null }; rosterMap[e.id] = r; view.roster.push(r); }
+  r.log = { time: e.time, late: e.late, status: e.status, method: e.method, mode: e.mode };
+  renderRoster();
+
+  var kind = e.status === 'PRESENT' ? 'ok' : e.status === 'LATE' ? 'late' : 'bad';
+  var title = e.name + ' — ' + STATUS_LABEL[e.status];
+  var line = e.group + ' · ' + e.time + (e.late ? ' · تأخر ' + e.late + ' د' : '') + (e.method === 'MANUAL' ? ' · يدوي' : '') + (e.mode === 'LATE_ENTRY' ? ' · إدخال لاحق' : '');
+  showResult(kind, title, line);
+  beep(e.status !== 'ABSENT_LATE');
+}
+
+/* ---------- dialogs ---------- */
+function dialog(title, text, buttons) {
+  return new Promise(function (resolve) {
+    $('mTitle').textContent = title; $('mText').textContent = text; $('mCands').innerHTML = '';
+    var box = $('mActions'); box.innerHTML = '';
+    buttons.forEach(function (b) {
+      var el = document.createElement('button');
+      el.textContent = b.label; if (b.ghost) el.className = 'ghost';
+      el.onclick = function () { $('modal').classList.remove('open'); resolve(b.value); };
+      box.appendChild(el);
+    });
+    $('modal').classList.add('open');
+    box.firstChild.focus();
+  });
+}
+
+function pickCandidate(res) {
+  return new Promise(function (resolve) {
+    $('mTitle').textContent = 'اختر الطالب'; $('mText').textContent = res.message || '';
+    var c = $('mCands'); c.innerHTML = '';
+    res.candidates.forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'cand';
+      b.innerHTML = esc(s.name) + '<small>' + esc(s.reg) + ' · ' + esc(s.group) + '</small>';
+      b.onclick = function () { $('modal').classList.remove('open'); resolve(s.id); };
+      c.appendChild(b);
+    });
+    var box = $('mActions'); box.innerHTML = '';
+    var cancel = document.createElement('button');
+    cancel.className = 'ghost'; cancel.textContent = 'إلغاء';
+    cancel.onclick = function () { $('modal').classList.remove('open'); resolve(null); };
+    box.appendChild(cancel);
+    $('modal').classList.add('open');
+  });
+}
+
+/* ---------- professor absence report ---------- */
+var rep = null;
+var RP_HEAD = ['الاسم', 'رقم التسجيل', 'الفوج', 'الحصص', 'حضور', 'تأخر', 'كل الغيابات', 'غيابات مبرَّرة', 'غيابات محتسبة', 'نسبة الحضور'];
+
+$('reportBtn').addEventListener('click', function () {
+  $('rpMod').innerHTML = ctx.modules.map(function (m) { return '<option value="' + esc(m.code) + '">' + esc(m.name) + ' (' + esc(m.code) + ')</option>'; }).join('');
+  rep = null; $('rpOut').innerHTML = ''; $('rpMsg').textContent = '';
+  $('rpCsv').disabled = true; $('rpCopy').disabled = true;
+  $('rpGroup').innerHTML = '<option value="">كل الأفواج</option>';
+  show('reportView');
+});
+$('rpBack').addEventListener('click', function () { show('home'); });
+$('rpGo').addEventListener('click', runReport);
+$('rpGroup').addEventListener('change', renderReport);
+
+async function runReport() {
+  $('rpMsg').textContent = 'جارٍ الحساب…';
+  try {
+    rep = await call('getMyAbsenceReport', [{ moduleCode: $('rpMod').value, mineOnly: $('rpScope').value === 'mine' }]);
+    $('rpGroup').innerHTML = '<option value="">كل الأفواج</option>' + rep.groups.map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('');
+    $('rpMsg').textContent = '';
+    renderReport();
+  } catch (e) { $('rpMsg').textContent = e.message; $('rpOut').innerHTML = ''; }
+}
+
+function reportRows() {
+  var g = $('rpGroup').value;
+  return rep.rows.filter(function (r) { return !g || r.group === g; });
+}
+function rpPct(x) { return x == null ? '' : Math.round(x * 1000) / 10 + '%'; }
+
+function renderReport() {
+  if (!rep) return;
+  var rows = reportRows();
+  var types = Object.keys(rep.byType).map(function (t) { return (TYPE_LABEL[t] || t) + ': ' + rep.byType[t]; }).join(' · ');
+  var h = '<div class="card"><p class="hint" style="margin:0 0 10px"><b>' + esc(rep.module.name) + '</b> · حصص مغلقة: ' + rep.sessions + (types ? ' (' + esc(types) + ')' : '') +
+    (rep.mineOnly ? ' · حصصك فقط' : ' · كل حصص المقياس') + '</p>' +
+    '<div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الفوج</th><th>حضور</th><th>تأخر</th><th>كل الغيابات</th><th>مبرَّرة</th><th>محتسبة</th><th>النسبة</th></tr></thead><tbody>' +
+    (rows.map(function (r) {
+      return '<tr><td>' + esc(r.name) + '<div class="hint" style="margin:0">' + esc(r.reg) + '</div></td><td>' + esc(r.group) + '</td><td>' + r.present + '</td><td>' + r.late +
+        '</td><td><b>' + r.absent + '</b></td><td>' + r.justified + '</td><td>' + r.counted + '</td><td>' + rpPct(r.rate) + '</td></tr>';
+    }).join('') || '<tr><td colspan="8" class="hint">لا توجد حصص مغلقة لهذا المقياس بعد.</td></tr>') + '</tbody></table></div></div>';
+  $('rpOut').innerHTML = h;
+  $('rpCsv').disabled = !rows.length; $('rpCopy').disabled = !rows.length;
+}
+
+function reportMatrix() {
+  return [RP_HEAD].concat(reportRows().map(function (r) {
+    return [r.name, r.reg, r.group, r.sessions, r.present, r.late, r.absent, r.justified, r.counted, rpPct(r.rate)];
+  }));
+}
+
+$('rpCsv').addEventListener('click', function () {
+  var csv = '\ufeff' + reportMatrix().map(function (row) {
+    return row.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+  }).join('\r\n');
+  try {
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'absences-' + rep.module.code + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    $('rpMsg').textContent = 'بدأ التنزيل. إن لم يبدأ فاستعمل «نسخ للصق في Excel».';
+  } catch (e) { $('rpMsg').textContent = 'تعذّر التنزيل من هذا المتصفح. استعمل «نسخ للصق في Excel».'; }
+});
+
+$('rpCopy').addEventListener('click', function () {
+  var tsv = reportMatrix().map(function (row) { return row.join('\t'); }).join('\n');
+  function done() { $('rpMsg').textContent = 'نُسخ الجدول. افتح Excel أو Google Sheets والصقه (Ctrl+V).'; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tsv).then(done, fallback);
+  } else { fallback(); }
+  function fallback() {
+    var t = document.createElement('textarea'); t.value = tsv; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); done(); } catch (e) { $('rpMsg').textContent = 'تعذّر النسخ تلقائياً.'; }
+    t.remove();
+  }
+});
+
+init();
+</script>
+</body>
+</html>
