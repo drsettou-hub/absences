@@ -2,6 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e4d5a">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تسجيل الحضور</title>
@@ -124,7 +127,8 @@
   <section id="home" class="hidden">
     <h1>تسجيل الحضور</h1>
     <p class="sub" id="who"></p>
-    <div class="userbar"><button class="ulink" id="pwBtn">تغيير كلمة المرور</button> · <button class="ulink" id="outBtn">خروج</button></div>
+    <div id="homeOff" class="netbar off hidden">وضع عدم الاتصال: تظهر لك الحصص المحمّلة سابقاً على هذا الجهاز فقط، ولا يمكن إنشاء حصة جديدة قبل عودة الاتصال.</div>
+    <div class="userbar"><button class="ulink" id="pwBtn">تغيير كلمة المرور</button> · <button class="ulink" id="outBtn">خروج</button> · <button class="ulink hidden" id="installBtn">تثبيت التطبيق</button></div>
 
     <div class="card hidden" id="reportCard">
       <h2>غيابات طلبتي</h2>
@@ -344,6 +348,8 @@ async function authSubmit() {
       var u = $('auUser').value.trim(), p = $('auPass').value;
       var res = await post({ action: 'login', username: u, password: p }).then(unwrap);
       setToken(res.token);
+      var oc = cachedCtx();
+      if (oc && String(oc.user).toLowerCase() !== String(res.user.username).toLowerCase()) clearCaches();
       if (res.user.mustChange) { $('auOld').value = p; $('auPass').value = ''; showAuth('change', true); }
       else { hideAuth(); init(); }
     } else {
@@ -354,13 +360,14 @@ async function authSubmit() {
       hideAuth();
       if (wasForced) init(); else await dialog('تم', 'غُيّرت كلمة المرور.', [{ label: 'حسناً', value: true }]);
     }
-  } catch (e) { if (!e.auth) authError(e.message); }
+  } catch (e) { if (!e.auth) authError(isOfflineError(e) ? 'لا يوجد اتصال بالإنترنت.' : e.message); }
   btn.disabled = false;
 }
 
 function doLogout() {
   var t = getToken();
   setToken('');
+  clearCaches();
   post({ action: 'logout', token: t }).catch(function () { /* ignore */ });
   ctx = null;
   showAuth('login', true);
@@ -387,6 +394,28 @@ function savePending(q) {
   try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (e) { /* storage unavailable: memory only */ }
 }
 function pendingFor(sid) { return loadPending().filter(function (i) { return i.sid === sid; }); }
+
+/* ---- copies kept on this device so the page still works when it is opened without a connection ---- */
+var CTX_KEY = 'att_ctx_cache_v1', SESS_PREFIX = 'att_sess_cache_v1_', SESS_INDEX = 'att_sess_index_v1';
+function cacheGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function cacheSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or unavailable */ } }
+function cacheCtx(c) { cacheSet(CTX_KEY, { user: c.professor.email, at: Date.now(), ctx: c }); }
+function cachedCtx() { var c = cacheGet(CTX_KEY); return c && c.ctx ? c : null; }
+function cacheSession(id, v) {
+  cacheSet(SESS_PREFIX + id, { at: Date.now(), view: v });
+  var idx = (cacheGet(SESS_INDEX) || []).filter(function (x) { return x !== id; });
+  idx.unshift(id);
+  idx.slice(6).forEach(function (old) { try { localStorage.removeItem(SESS_PREFIX + old); } catch (e) { /* ignore */ } });
+  cacheSet(SESS_INDEX, idx.slice(0, 6));
+}
+function cachedSession(id) { var c = cacheGet(SESS_PREFIX + id); return c && c.view ? c : null; }
+/** Removes the copies (not the unsent scans: those stay until they are synced). */
+function clearCaches() {
+  try {
+    (cacheGet(SESS_INDEX) || []).forEach(function (id) { localStorage.removeItem(SESS_PREFIX + id); });
+    localStorage.removeItem(SESS_INDEX); localStorage.removeItem(CTX_KEY);
+  } catch (e) { /* ignore */ }
+}
 
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 function hhmm(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
@@ -423,6 +452,7 @@ function setOffline(flag) {
 }
 
 function updateNetbar() {
+  if ($('homeOff')) $('homeOff').classList.toggle('hidden', !offline);
   var bar = $('netbar');
   if (!bar) return;
   var n = view ? pendingFor(view.session.id).length : 0;
@@ -434,8 +464,13 @@ $('netbar').addEventListener('click', function (e) { if (e.target.id === 'syncBt
 
 async function probe() {
   try { await callT('ping', [], 8000); } catch (e) { return; }
+  var wasOffline = offline;
   if (offline) setOffline(false);
-  await syncCurrent(true);
+  await syncCurrent(true);                                   // the open session, if any
+  if (!syncing) {
+    var r = await syncAllPending();                          // anything left from other sessions
+    if (wasOffline && $('home') && !$('home').classList.contains('hidden')) init();   // refresh the home page
+  }
 }
 window.addEventListener('online', probe);
 window.addEventListener('offline', function () { setOffline(true); });
@@ -477,6 +512,7 @@ async function syncCurrent(showMsg) {
       showResult('late', 'لم تتم المزامنة', res.message || '');
     } else {
       view = await callT('getSessionView', [sid], 30000);
+      cacheSession(sid, view);
       rosterMap = {}; view.roster.forEach(function (r) { rosterMap[r.id] = r; });
       applyPending(); renderRoster();
       if (showMsg) showResult('ok', 'تمت المزامنة', 'حُفظت ' + res.saved + ' مسحة' + (res.duplicates ? ' · مكرَّرة تُجوهلت: ' + res.duplicates : ''));
@@ -554,11 +590,25 @@ async function init() {
   try {
     $('fatal').classList.add('hidden');
     ctx = await call('getContext', []);
+    cacheCtx(ctx);
     $('who').textContent = ctx.professor.name + ' · ' + ctx.professor.email;
     renderHome();
     show('home');
   } catch (e) {
     if (e && e.auth) return;
+    if (isOfflineError(e)) {
+      var cc = getToken() ? cachedCtx() : null;
+      if (cc) {                                   // opened without a connection: use the copy kept on this device
+        ctx = cc.ctx;
+        $('who').textContent = ctx.professor.name + ' · ' + ctx.professor.email;
+        setOffline(true);
+        renderHome();
+        show('home');
+        return;
+      }
+      fatal('لا يوجد اتصال بالإنترنت، ولم تُحمَّل بيانات سابقاً على هذا الجهاز. اتصل بالإنترنت وأعد المحاولة.');
+      return;
+    }
     var m = e.message;
     if (/للأساتذة/.test(m)) m += ' إن كان حسابك للإدارة فافتح صفحة الإدارة (admin.html).';
     fatal(m);
@@ -582,8 +632,7 @@ function renderHome() {
   if (np) $('pendText').textContent = 'لديك ' + np + ' مسحة محفوظة على هذا الجهاز لم تُرسل بعد.';
 }
 
-$('pendSync').addEventListener('click', async function () {
-  var btn = this; btn.disabled = true;
+async function syncAllPending() {
   var sids = {}, saved = 0, problems = [];
   loadPending().forEach(function (i) { sids[i.sid] = true; });
   for (var sid in sids) {
@@ -592,8 +641,14 @@ $('pendSync').addEventListener('click', async function () {
       if (res.ok) saved += res.saved; else problems.push(sid + ': ' + res.message);
     } catch (e) { problems.push(sid + ': ' + e.message); }
   }
+  return { saved: saved, problems: problems };
+}
+
+$('pendSync').addEventListener('click', async function () {
+  var btn = this; btn.disabled = true;
+  var r = await syncAllPending();
   btn.disabled = false;
-  await dialog('نتيجة المزامنة', 'حُفظت ' + saved + ' مسحة.' + (problems.length ? '\n' + problems.join('\n') : ''), [{ label: 'حسناً', value: true }]);
+  await dialog('نتيجة المزامنة', 'حُفظت ' + r.saved + ' مسحة.' + (r.problems.length ? '\n' + r.problems.join('\n') : ''), [{ label: 'حسناً', value: true }]);
   renderHome();
 });
 
@@ -650,15 +705,24 @@ $('startBtn').addEventListener('click', async function () {
       date: $('date').value, start: $('start').value, duration: $('dur').value
     }]);
     await openSession(r.id);
-  } catch (e) { await dialog('تعذّر إنشاء الحصة', e.message, [{ label: 'حسناً', value: true }]); }
+  } catch (e) { await dialog('تعذّر إنشاء الحصة', isOfflineError(e) ? 'لا يمكن إنشاء حصة جديدة بلا اتصال بالإنترنت.' : e.message, [{ label: 'حسناً', value: true }]); }
   btn.disabled = false;
 });
 
 /* ---------- session screen ---------- */
 async function openSession(id) {
   show('loading');
+  var fromCache = false, cachedAt = 0;
   try {
-    view = await call('getSessionView', [id]);
+    try {
+      view = await call('getSessionView', [id]);
+      cacheSession(id, view);
+    } catch (e) {
+      var cs = (e && !e.auth && isOfflineError(e)) ? cachedSession(id) : null;
+      if (!cs) throw e;
+      view = cs.view; cachedAt = cs.at; fromCache = true;
+      setOffline(true);
+    }
     rosterMap = {};
     view.roster.forEach(function (r) { rosterMap[r.id] = r; });
     var s = view.session;
@@ -670,14 +734,26 @@ async function openSession(id) {
     renderRoster();
     updateNetbar();
     show('sessionView');
-    if (pendingFor(s.id).length) syncCurrent(true);
+    if (fromCache) {
+      var d = new Date(cachedAt);
+      showResult('late', 'وضع عدم الاتصال', 'عُرضت نسخة الحصة المحفوظة على هذا الجهاز (آخر تحميل ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '). المسحات تُحفظ هنا وتُرسل عند عودة الاتصال.');
+    } else if (pendingFor(s.id).length) syncCurrent(true);
     $('scan').value = ''; $('scan').focus();
-  } catch (e) { show('home'); await dialog('تعذّر فتح الحصة', e.message, [{ label: 'حسناً', value: true }]); }
+  } catch (e) {
+    show('home');
+    await dialog('تعذّر فتح الحصة', isOfflineError(e) ? 'لا يوجد اتصال بالإنترنت، وهذه الحصة لم تُحمَّل على هذا الجهاز من قبل. افتحها وأنت متصل مرة واحدة على الأقل.' : e.message, [{ label: 'حسناً', value: true }]);
+  }
 }
 
 $('backBtn').addEventListener('click', async function () {
   show('loading');
-  try { ctx = await call('getContext', []); renderHome(); } catch (e) { fatal(e.message); return; }
+  try { ctx = await call('getContext', []); cacheCtx(ctx); renderHome(); }
+  catch (e) {
+    if (e && e.auth) return;
+    var cc = isOfflineError(e) ? cachedCtx() : null;
+    if (!cc) { fatal(e.message); return; }
+    ctx = cc.ctx; setOffline(true); renderHome();
+  }
   show('home');
 });
 
@@ -963,6 +1039,19 @@ $('rpCopy').addEventListener('click', function () {
     try { document.execCommand('copy'); done(); } catch (e) { $('rpMsg').textContent = 'تعذّر النسخ تلقائياً.'; }
     t.remove();
   }
+});
+
+/* ---------- installable app + offline start ---------- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* optional */ }); });
+}
+var deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault(); deferredInstall = e; $('installBtn').classList.remove('hidden');
+});
+$('installBtn').addEventListener('click', function () {
+  if (!deferredInstall) return;
+  deferredInstall.prompt(); deferredInstall = null; $('installBtn').classList.add('hidden');
 });
 
 init();
